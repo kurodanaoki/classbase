@@ -42,6 +42,18 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
   return profile;
 });
 
+/**
+ * 職員（管理者）専用の画面・処理の入口で呼ぶ。職員でなければダッシュボードへ戻す。
+ * 画面側の確認は使いやすさのためで、本当の守りはデータベースの RLS。
+ */
+export async function requireAdmin(): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (user.role !== "admin") {
+    redirect("/");
+  }
+  return user;
+}
+
 /** 区分の表示名 */
 export const CATEGORY_LABELS: Record<CurrentUser["category"], string> = {
   teacher: "講師",
