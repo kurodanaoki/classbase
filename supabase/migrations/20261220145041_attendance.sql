@@ -84,7 +84,8 @@ begin
   if v_out is null then
     raise exception '退勤を記録してから内訳を登録してください';
   end if;
-  if new.start_at < v_in or new.end_at > v_out then
+  -- 画面では分単位で入力するので、出勤時刻の秒は切り捨てて比べる（16:45:30 の出勤なら 16:45 から登録できる）
+  if new.start_at < date_trunc('minute', v_in) or new.end_at > v_out then
     raise exception '内訳は出勤〜退勤の時間内で登録してください';
   end if;
   return new;
