@@ -6,7 +6,7 @@ Zoom への入室、講師配置の確認、代講の調整、勤怠の記録と
 就職活動のポートフォリオとして、自分で書いた要件定義書だけを仕様に、ゼロから作り直しました。
 登場する塾・人物・Zoom の会議情報はすべて架空です。
 
-- 要件定義書：[docs/requirements.pdf](docs/requirements.pdf)
+- 要件定義書（v1.0、作成者：黒田 直輝）：[docs/requirements.pdf](docs/requirements.pdf)
 - 設計書（テーブル設計・RLS・認証方式・決めたこと）：[docs/design.md](docs/design.md)
 
 ---
