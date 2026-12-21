@@ -48,7 +48,9 @@ export async function setTransportFee(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc("set_transport_fee", { p_attendance_id: attendanceId, p_fee: fee });
+  // 自動生成の型は「関数の引数が NULL を受け取れるか」を表せないため、p_fee が number になっている。
+  // SQL の set_transport_fee は NULL（＝未登録に戻す）も受け付けるので、ここで型を合わせる。
+  const { error } = await supabase.rpc("set_transport_fee", { p_attendance_id: attendanceId, p_fee: fee as number });
   if (error) return fail(toUserMessage(error));
   refresh();
   return succeed("交通費を保存しました。");

@@ -23,7 +23,8 @@ test("パスワードが違うとログインできない", async ({ page }) => 
   await page.getByLabel("個人番号").fill("1001");
   await page.getByLabel("パスワード").fill(`${DEMO_PASSWORD}-wrong`);
   await page.getByRole("button", { name: "ログイン" }).click();
-  await expect(page.getByRole("alert")).toContainText("個人番号またはパスワードが違います");
+  // Next.js も画面遷移の読み上げ用に空の alert 要素を置くので、文言で絞り込む
+  await expect(page.getByRole("alert").filter({ hasText: "個人番号またはパスワードが違います" })).toBeVisible();
   await expect(page).toHaveURL("/login");
 });
 

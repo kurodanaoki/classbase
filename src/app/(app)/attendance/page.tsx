@@ -7,17 +7,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import {
-  addDays,
-  addMonths,
-  formatDateJa,
-  formatMinutes,
-  formatTimeJa,
-  isYearMonth,
-  minutesBetween,
-  monthRange,
-  todayInTokyo,
-} from "@/lib/date";
+import { addDays, addMonths, formatDateJa, formatMinutes, formatTimeJa, isYearMonth, minutesBetween, monthRange } from "@/lib/date";
+import { getTodayInTokyo } from "@/lib/today";
 import { ui } from "@/lib/ui";
 import { ActionForm } from "@/components/action-form";
 import { Loading } from "@/components/loading";
@@ -42,7 +33,7 @@ export default function AttendancePage({ searchParams }: PageProps<"/attendance"
 /** 今日の打刻（自分の分だけ） */
 async function PunchCard() {
   const user = await getCurrentUser();
-  const today = todayInTokyo();
+  const today = await getTodayInTokyo();
   const supabase = await createClient();
 
   // 直近の勤怠1件。退勤していなければ「勤務中」
@@ -97,7 +88,7 @@ async function MonthlyList({ searchParams }: { searchParams: PageProps<"/attenda
   const user = await getCurrentUser();
   const params = await searchParams;
   const monthParam = typeof params.month === "string" ? params.month : undefined;
-  const month = isYearMonth(monthParam) ? monthParam : todayInTokyo().slice(0, 7);
+  const month = isYearMonth(monthParam) ? monthParam : (await getTodayInTokyo()).slice(0, 7);
   const isAdmin = user.role === "admin";
   // 他の人の分を見られるのは職員だけ（一般の人が ?user= を付けても自分の分になる。RLS でも守られている）
   const targetUserId = isAdmin && typeof params.user === "string" ? params.user : user.id;

@@ -7,7 +7,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { isIsoDate, todayInTokyo, trimSeconds } from "@/lib/date";
+import { isIsoDate, trimSeconds } from "@/lib/date";
+import { getTodayInTokyo } from "@/lib/today";
 import { ui } from "@/lib/ui";
 import { ActionForm } from "@/components/action-form";
 import { DateNav } from "@/components/date-nav";
@@ -36,7 +37,7 @@ async function AdminPlacements({
   await requireAdmin();
   const params = await searchParams;
   const dateParam = typeof params.date === "string" ? params.date : undefined;
-  const date = isIsoDate(dateParam) ? dateParam : todayInTokyo();
+  const date = isIsoDate(dateParam) ? dateParam : await getTodayInTokyo();
 
   const supabase = await createClient();
   const [placementsResult, teachersResult] = await Promise.all([

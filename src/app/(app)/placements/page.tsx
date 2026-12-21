@@ -6,7 +6,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { isIsoDate, todayInTokyo, trimSeconds } from "@/lib/date";
+import { isIsoDate, trimSeconds } from "@/lib/date";
+import { getTodayInTokyo } from "@/lib/today";
 import { ui } from "@/lib/ui";
 import { DateNav } from "@/components/date-nav";
 import { Loading } from "@/components/loading";
@@ -27,7 +28,7 @@ export default function PlacementsPage({ searchParams }: PageProps<"/placements"
 async function PlacementList({ searchParams }: { searchParams: PageProps<"/placements">["searchParams"] }) {
   const params = await searchParams;
   const dateParam = typeof params.date === "string" ? params.date : undefined;
-  const date = isIsoDate(dateParam) ? dateParam : todayInTokyo(); // 指定が無ければ今日
+  const date = isIsoDate(dateParam) ? dateParam : await getTodayInTokyo(); // 指定が無ければ今日
 
   const user = await getCurrentUser();
   const supabase = await createClient();

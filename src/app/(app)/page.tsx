@@ -6,7 +6,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { formatDateJa, formatTimeJa, todayInTokyo, trimSeconds } from "@/lib/date";
+import { formatDateJa, formatTimeJa, trimSeconds } from "@/lib/date";
+import { getTodayInTokyo } from "@/lib/today";
 import { ui } from "@/lib/ui";
 import { Loading } from "@/components/loading";
 
@@ -26,7 +27,7 @@ export default function DashboardPage() {
 
 async function DashboardContent() {
   const user = await getCurrentUser();
-  const today = todayInTokyo();
+  const today = await getTodayInTokyo();
   const supabase = await createClient();
 
   // 1. 今日の自分の担当  2. 今日の勤怠  を同時に問い合わせる
