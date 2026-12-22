@@ -241,7 +241,7 @@ npm run dev
    ```bash
    npx supabase login
    npx supabase link --project-ref <プロジェクトの Reference ID>
-   npx supabase db push
+   npx supabase db push --remote
    ```
 3. **認証の設定**：ダッシュボードの Authentication の設定で「新規登録を許可（Allow new users to sign up）」を OFF にする。
 4. **デモデータを入れる**：`.env.cloud` を作り（Git には含まれない）、本番の URL・Publishable key・Secret key を書いて `npm run seed:cloud`。
