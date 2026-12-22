@@ -275,3 +275,15 @@ describe("未ログイン（要件 5.2）", () => {
     expect((await as(null, `select ${fn}`)).error).not.toBeNull();
   });
 });
+
+describe("管理用ロール service_role（シード用）", () => {
+  // 本番では権限の自動付与をオフにしているので、マイグレーションの grant だけで足りることを確かめる
+  const tables = ["profiles", "placements", "placement_meetings", "substitution_requests", "attendances", "attendance_breakdowns", "correction_requests"];
+  it.each(tables)("%s を読み書きできる", async (table) => {
+    const [row] = await owner(
+      `select bool_and(has_table_privilege('service_role', 'public.${table}', p)) as ok
+         from unnest(array['select', 'insert', 'update', 'delete']) as p`,
+    );
+    expect(row.ok).toBe(true);
+  });
+});
