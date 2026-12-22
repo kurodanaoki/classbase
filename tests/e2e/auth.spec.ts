@@ -1,6 +1,8 @@
 // 要件 3.3.1 認証・3.3.3 受け入れ条件 の E2E テスト
 import { expect, test } from "@playwright/test";
 import { DEMO_PASSWORD } from "../../scripts/demo-data";
+import { toInternalEmail } from "../../src/lib/user-number";
+import { adminClient } from "../db/helpers";
 import { login } from "./helpers";
 
 test("未ログインでは、どの画面を開いてもログイン画面へ移動する", async ({ page }) => {
@@ -42,4 +44,35 @@ test("講師は職員専用の画面を開けない", async ({ page }) => {
   await expect(page).toHaveURL("/");
   await page.goto("/admin/corrections");
   await expect(page).toHaveURL("/");
+});
+
+test("ログイン中に利用者の登録が消えても、画面が止まらずログイン画面に戻る", async ({ page, context }) => {
+  // デモデータを作り直すと、ログイン中の人の登録（Auth と profiles）が消える。
+  // 証明書（Cookie）だけが残るので、以前は「読み込み中…」のまま進めなくなっていた
+  const admin = adminClient();
+  const userNumber = `99${Date.now().toString().slice(-6)}`;
+  const { data, error } = await admin.auth.admin.createUser({
+    email: toInternalEmail(userNumber),
+    password: DEMO_PASSWORD,
+    email_confirm: true,
+  });
+  if (error) throw error;
+  const { error: profileError } = await admin
+    .from("profiles")
+    .insert({ id: data.user.id, user_number: userNumber, name: "テスト 太郎", category: "teacher", role: "general" });
+  if (profileError) throw profileError;
+
+  await login(page, userNumber);
+  await expect(page.getByText("テスト 太郎").first()).toBeVisible();
+
+  const { error: deleteError } = await admin.auth.admin.deleteUser(data.user.id); // profiles も一緒に消える
+  if (deleteError) throw deleteError;
+
+  await page.goto("/");
+  await expect(page.getByLabel("個人番号")).toBeVisible({ timeout: 15_000 });
+  await expect(page).toHaveURL("/login");
+  expect((await context.cookies()).filter((c) => c.name.includes("auth-token"))).toEqual([]); // 古い証明書も消えている
+
+  // 別の人として、ログインし直せる
+  await login(page, "1001");
 });

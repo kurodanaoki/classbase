@@ -34,9 +34,10 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
     .eq("id", userId)
     .single();
 
-  // Auth にはいるが profiles に登録が無い人は、業務を利用できないのでログイン画面へ
+  // Auth にはいるが profiles に登録が無い人は、業務を利用できない。
+  // 古いログイン情報を消してから、ログイン画面へ送る（消さないと /login と / を行き来し続ける）
   if (!profile) {
-    redirect("/login");
+    redirect("/session-reset");
   }
 
   return profile;
