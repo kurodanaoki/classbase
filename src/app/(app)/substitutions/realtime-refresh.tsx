@@ -20,6 +20,11 @@ export function RealtimeRefresh() {
         { event: "*", schema: "public", table: "substitution_requests" },
         () => router.refresh(),
       )
+      // 購読の準備が整う前（ページを開いた直後や、通信が切れていた間）の変更は通知されない。
+      // 準備完了の合図（system の ok）が届いたら一覧を取り直し、見逃した変更を反映する。
+      .on("system", {}, (payload) => {
+        if (payload.status === "ok") router.refresh();
+      })
       .subscribe();
 
     // 画面を離れたら購読をやめる

@@ -1,7 +1,7 @@
 // 要件 3.3.4 受け入れ条件「代講が確定した時点で、他の講師の画面からその募集が表示されなくなること」
 import { expect, test } from "@playwright/test";
 import { addDays, todayInTokyo } from "../../src/lib/date";
-import { adminClient, createPlacement, deletePlacements, userIdOf } from "../db/helpers";
+import { adminClient, createPlacement, deletePlacements, signIn, userIdOf } from "../db/helpers";
 import { login } from "./helpers";
 
 test("1人が代講を確定すると、もう1人の画面から再読み込みなしで募集が消える", async ({ browser }) => {
@@ -46,6 +46,56 @@ test("1人が代講を確定すると、もう1人の画面から再読み込み
 
     await contextA.close();
     await contextB.close();
+  } finally {
+    await deletePlacements([placementId]);
+  }
+});
+
+test("購読の準備が整う前に確定した募集も、画面から消える（通信が遅い端末）", async ({ page }) => {
+  const lessonName = `E2E代講遅延テスト${Date.now()}`;
+  const placementId = await createPlacement({
+    teacherNumber: "1002",
+    lessonDate: addDays(todayInTokyo(), 1),
+    lessonName,
+  });
+  await adminClient()
+    .from("substitution_requests")
+    .insert({ placement_id: placementId, requested_by: await userIdOf("1002") });
+
+  try {
+    // Realtime へ送る通信を、合図するまで止めておく（購読がまだ始まっていない状態を作る）
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    await page.routeWebSocket(/\/realtime\//, (ws) => {
+      const server = ws.connectToServer();
+      ws.onMessage(async (message) => {
+        await released;
+        server.send(message);
+      });
+    });
+
+    await login(page, "1005");
+    await page.goto("/substitutions");
+    const open = page.getByRole("region", { name: "募集中の代講" }).getByRole("listitem").filter({ hasText: lessonName });
+    await expect(open).toBeVisible();
+
+    // 購読が始まる前に、別の講師（1003）が確定する
+    const teacher = await signIn("1003");
+    const { data: request } = await teacher
+      .from("substitution_requests")
+      .select("id")
+      .eq("placement_id", placementId)
+      .single();
+    const { error } = await teacher.rpc("claim_substitution", { p_request_id: request!.id });
+    expect(error).toBeNull();
+
+    // 確定の通知が流れ終わるまで待つ（この端末は受け取れていない）
+    await page.waitForTimeout(5_000);
+    await expect(open).toBeVisible();
+
+    // 通信を再開する。確定の通知そのものは届かないが、購読が始まった時点で最新の一覧になる
+    release();
+    await expect(open).toHaveCount(0, { timeout: 15_000 });
   } finally {
     await deletePlacements([placementId]);
   }
