@@ -6,6 +6,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 
 export function RealtimeRefresh() {
@@ -13,23 +14,35 @@ export function RealtimeRefresh() {
 
   useEffect(() => {
     const supabase = createClient();
-    const channel = supabase
-      .channel("substitution-board")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "substitution_requests" },
-        () => router.refresh(),
-      )
-      // 購読の準備が整う前（ページを開いた直後や、通信が切れていた間）の変更は通知されない。
-      // 準備完了の合図（system の ok）が届いたら一覧を取り直し、見逃した変更を反映する。
-      .on("system", {}, (payload) => {
-        if (payload.status === "ok") router.refresh();
-      })
-      .subscribe();
+    let channel: RealtimeChannel | null = null;
+    let left = false; // 準備を待つ間に画面を離れたかどうか
+
+    async function start() {
+      // ログイン情報（アクセストークン）を Realtime に渡し終えてから購読を始める。
+      // 待たずに始めると「未ログイン」として購読され、RLS により通知が1件も届かない。
+      await supabase.realtime.setAuth();
+      if (left) return;
+
+      channel = supabase
+        .channel("substitution-board")
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "substitution_requests" },
+          () => router.refresh(),
+        )
+        // 購読の準備が整う前（ページを開いた直後や、通信が切れていた間）の変更は通知されない。
+        // 準備完了の合図（system の ok）が届いたら一覧を取り直し、見逃した変更を反映する。
+        .on("system", {}, (payload) => {
+          if (payload.status === "ok") router.refresh();
+        })
+        .subscribe();
+    }
+    start();
 
     // 画面を離れたら購読をやめる
     return () => {
-      supabase.removeChannel(channel);
+      left = true;
+      if (channel) supabase.removeChannel(channel);
     };
   }, [router]);
 

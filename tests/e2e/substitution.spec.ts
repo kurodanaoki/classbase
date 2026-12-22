@@ -100,3 +100,21 @@ test("購読の準備が整う前に確定した募集も、画面から消え�
     await deletePlacements([placementId]);
   }
 });
+
+test("掲示板の購読は、未ログインではなくログイン中の利用者として始まる", async ({ page }) => {
+  // 未ログイン（anon）として購読すると、RLS により変更の通知が1件も届かない。
+  // 購読開始のメッセージ（phx_join）に、利用者のアクセストークン（JWT）が入っていることを確かめる。
+  const joinTokens: string[] = [];
+  page.on("websocket", (ws) =>
+    ws.on("framesent", ({ payload }) => {
+      const text = String(payload);
+      if (text.includes("phx_join")) joinTokens.push(text.match(/"access_token":"([^"]+)"/)?.[1] ?? "");
+    }),
+  );
+  await login(page, "1005");
+  await page.goto("/substitutions");
+  await expect.poll(() => joinTokens.length, { timeout: 15_000 }).toBeGreaterThan(0);
+
+  const claims = JSON.parse(Buffer.from(joinTokens[0].split(".")[1] ?? "", "base64url").toString() || "{}");
+  expect(claims.role).toBe("authenticated");
+});
