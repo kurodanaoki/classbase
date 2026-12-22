@@ -6,6 +6,7 @@ Zoom への入室、講師配置の確認、代講の調整、勤怠の記録と
 就職活動のポートフォリオとして、自分で書いた要件定義書だけを仕様に、ゼロから作り直しました。
 登場する塾・人物・Zoom の会議情報はすべて架空です。
 
+- **公開中のアプリ：https://classbase-teal.vercel.app** （個人番号 `1001`〈講師〉または `9001`〈職員〉、パスワード `classbase-demo`。[デモ用アカウントの一覧](#デモ用アカウント架空)）
 - 要件定義書（v1.0、作成者：黒田 直輝）：[docs/requirements.pdf](docs/requirements.pdf)
 - 設計書（テーブル設計・RLS・認証方式・決めたこと）：[docs/design.md](docs/design.md)
 
@@ -246,6 +247,8 @@ npm run dev
 3. **認証の設定**：ダッシュボードの Authentication の設定で「新規登録を許可（Allow new users to sign up）」を OFF にする。
 4. **デモデータを入れる**：`.env.cloud` を作り（Git には含まれない）、本番の URL・Publishable key・Secret key を書いて `npm run seed:cloud`。
 5. **Vercel にデプロイ**：GitHub のリポジトリを [Vercel](https://vercel.com/new) に取り込み、環境変数に `NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` の2つだけを設定する。**Secret key は Vercel に設定しない**（アプリは使わないため）。
+
+サーバー処理を動かす地域は、[vercel.json](vercel.json) で東京（`hnd1`）に指定しています。初期設定の米国東部のままだと、東京にあるデータベースとの往復で表示が遅くなるためです。
 
 注意点
 
