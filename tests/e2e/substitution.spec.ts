@@ -17,13 +17,13 @@ test("1人が代講を確定すると、もう1人の画面から再読み込み
     .insert({ placement_id: placementId, requested_by: await userIdOf("1002") });
 
   try {
-    // 講師A（1003）と講師B（1005）が、それぞれ自分のスマートフォンで掲示板を開いている
+    // 講師A（1009）と講師B（1010）が、それぞれ自分のスマートフォンで掲示板を開いている
     const contextA = await browser.newContext();
     const contextB = await browser.newContext();
     const pageA = await contextA.newPage();
     const pageB = await contextB.newPage();
-    await login(pageA, "1003");
-    await login(pageB, "1005");
+    await login(pageA, "1009");
+    await login(pageB, "1010");
     await pageA.goto("/substitutions");
     await pageB.goto("/substitutions");
 
@@ -74,13 +74,13 @@ test("購読の準備が整う前に確定した募集も、画面から消え�
       });
     });
 
-    await login(page, "1005");
+    await login(page, "1010");
     await page.goto("/substitutions");
     const open = page.getByRole("region", { name: "募集中の代講" }).getByRole("listitem").filter({ hasText: lessonName });
     await expect(open).toBeVisible();
 
-    // 購読が始まる前に、別の講師（1003）が確定する
-    const teacher = await signIn("1003");
+    // 購読が始まる前に、別の講師（1009）が確定する
+    const teacher = await signIn("1009");
     const { data: request } = await teacher
       .from("substitution_requests")
       .select("id")
@@ -111,10 +111,30 @@ test("掲示板の購読は、未ログインではなくログイン中の利�
       if (text.includes("phx_join")) joinTokens.push(text.match(/"access_token":"([^"]+)"/)?.[1] ?? "");
     }),
   );
-  await login(page, "1005");
+  await login(page, "1010");
   await page.goto("/substitutions");
   await expect.poll(() => joinTokens.length, { timeout: 15_000 }).toBeGreaterThan(0);
 
   const claims = JSON.parse(Buffer.from(joinTokens[0].split(".")[1] ?? "", "base64url").toString() || "{}");
   expect(claims.role).toBe("authenticated");
+});
+
+test("同じ時間帯に担当がある講師には、「代講可能」ボタンの代わりに理由が出る", async ({ page }) => {
+  const lessonName = `E2E代講重複テスト${Date.now()}`;
+  const lessonDate = addDays(todayInTokyo(), 1);
+  const placementId = await createPlacement({ teacherNumber: "1002", lessonDate, lessonName });
+  const ownPlacementId = await createPlacement({ teacherNumber: "1003", lessonDate }); // 1003 も同じ時間帯に授業がある
+  await adminClient()
+    .from("substitution_requests")
+    .insert({ placement_id: placementId, requested_by: await userIdOf("1002") });
+
+  try {
+    await login(page, "1003");
+    await page.goto("/substitutions");
+    const open = page.getByRole("region", { name: "募集中の代講" }).getByRole("listitem").filter({ hasText: lessonName });
+    await expect(open.getByText("同じ時間帯に担当の授業があるため、立候補できません。")).toBeVisible();
+    await expect(open.getByRole("button", { name: "代講可能" })).toHaveCount(0);
+  } finally {
+    await deletePlacements([placementId, ownPlacementId]);
+  }
 });

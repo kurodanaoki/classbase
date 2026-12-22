@@ -10,7 +10,15 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../src/lib/database.types";
 import { isInternalEmail, toInternalEmail } from "../src/lib/user-number";
 import { addDays, todayInTokyo, toTokyoTimestamp } from "../src/lib/date";
-import { DEMO_PASSWORD, DEMO_SUBJECTS, DEMO_TIMETABLE, DEMO_USERS, demoZoomUrl } from "./demo-data";
+import {
+  DEMO_GRADES,
+  DEMO_LESSON_TIME,
+  DEMO_PASSWORD,
+  DEMO_REGULAR_TEACHERS,
+  DEMO_SUBJECTS,
+  DEMO_USERS,
+  demoZoomUrl,
+} from "./demo-data";
 
 const NO_ID = "00000000-0000-0000-0000-000000000000"; // 全件削除するための条件（delete には条件が必須）
 
@@ -76,23 +84,23 @@ async function main() {
 
   // ------------------------------------------------------------------
   // 3. 講師配置：今日から7日分 × 1日8コマ、それぞれにダミーの Zoom URL
-  //    講師は日ごとにずらして割り当てる（8名が毎日1コマずつ担当）
+  //    8コマは同じ時刻に始まるので、8名が1コマずつ担当する。
+  //    担当の学年は日ごとに変わり、科目（理科・社会）は変わらない（2つずつずらすため）。
   // ------------------------------------------------------------------
-  const teachers = DEMO_USERS.filter((u) => u.category === "teacher").map((u) => u.userNumber);
   const today = todayInTokyo();
   const placementRows: Database["public"]["Tables"]["placements"]["Insert"][] = [];
   const roomOf: number[] = []; // 各配置が使う Zoom の部屋番号（1日に8部屋）
 
   for (let day = 0; day < 7; day++) {
     let lessonIndex = 0;
-    for (const slot of DEMO_TIMETABLE) {
+    for (const grade of DEMO_GRADES) {
       for (const subject of DEMO_SUBJECTS) {
         placementRows.push({
           lesson_date: addDays(today, day),
-          start_time: slot.start,
-          end_time: slot.end,
-          lesson_name: `${slot.grade} ${subject}`,
-          teacher_id: idOf[teachers[(lessonIndex + day) % teachers.length]],
+          start_time: DEMO_LESSON_TIME.start,
+          end_time: DEMO_LESSON_TIME.end,
+          lesson_name: `${grade} ${subject}`,
+          teacher_id: idOf[DEMO_REGULAR_TEACHERS[(lessonIndex + day * 2) % DEMO_REGULAR_TEACHERS.length]],
         });
         roomOf.push(lessonIndex + 1);
         lessonIndex++;
@@ -137,8 +145,8 @@ async function main() {
         pastDays.map((d) => ({
           user_id: idOf["1001"],
           work_date: d,
-          clock_in: toTokyoTimestamp(d, "16:45"),
-          clock_out: toTokyoTimestamp(d, "21:40"),
+          clock_in: toTokyoTimestamp(d, "18:30"),
+          clock_out: toTokyoTimestamp(d, "20:45"),
           transport_fee: d === pastDays[2] ? null : 480,
         })),
       )
@@ -156,12 +164,12 @@ async function main() {
   check(
     await admin.from("attendance_breakdowns").insert([
       // 2日前：すべて割り振り済み
-      b(twoDaysAgo.id, twoDaysAgo.work_date, "16:45", "17:00", "office"),
-      b(twoDaysAgo.id, twoDaysAgo.work_date, "17:00", "18:00", "lesson"),
-      b(twoDaysAgo.id, twoDaysAgo.work_date, "18:00", "18:30", "break"),
-      b(twoDaysAgo.id, twoDaysAgo.work_date, "18:30", "21:40", "office"),
+      b(twoDaysAgo.id, twoDaysAgo.work_date, "18:30", "19:00", "office"),
+      b(twoDaysAgo.id, twoDaysAgo.work_date, "19:00", "20:00", "lesson"),
+      b(twoDaysAgo.id, twoDaysAgo.work_date, "20:00", "20:10", "break"),
+      b(twoDaysAgo.id, twoDaysAgo.work_date, "20:10", "20:45", "office"),
       // 昨日：途中まで
-      b(yesterday.id, yesterday.work_date, "17:00", "18:00", "lesson"),
+      b(yesterday.id, yesterday.work_date, "19:00", "20:00", "lesson"),
     ]),
     "勤怠内訳の作成",
   );
@@ -173,17 +181,17 @@ async function main() {
         user_id: idOf["1001"],
         attendance_id: threeDaysAgo.id,
         work_date: threeDaysAgo.work_date,
-        requested_clock_in: toTokyoTimestamp(threeDaysAgo.work_date, "16:30"),
-        requested_clock_out: toTokyoTimestamp(threeDaysAgo.work_date, "21:40"),
-        reason: "到着後すぐに打刻するのを忘れたため（実際は 16:30 から勤務）",
+        requested_clock_in: toTokyoTimestamp(threeDaysAgo.work_date, "18:15"),
+        requested_clock_out: toTokyoTimestamp(threeDaysAgo.work_date, "20:45"),
+        reason: "到着後すぐに打刻するのを忘れたため（実際は 18:15 から勤務）",
       },
       {
         // 1003：昨日の打刻漏れ
         user_id: idOf["1003"],
         attendance_id: null,
         work_date: yesterday.work_date,
-        requested_clock_in: toTokyoTimestamp(yesterday.work_date, "18:50"),
-        requested_clock_out: toTokyoTimestamp(yesterday.work_date, "20:30"),
+        requested_clock_in: toTokyoTimestamp(yesterday.work_date, "18:40"),
+        requested_clock_out: toTokyoTimestamp(yesterday.work_date, "20:20"),
         reason: "出勤・退勤ともに押し忘れました",
       },
     ]),

@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "ClassBase",
-  description: "講師配置・Zoom 起動・代講・勤怠をまとめる業務アプリ（ポートフォリオ用の再実装）",
+  description: "オンライン理社講座の講師配置・Zoom 起動・代講・勤怠をまとめる業務アプリ（ポートフォリオ用の再実装）",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

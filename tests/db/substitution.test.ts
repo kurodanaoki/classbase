@@ -1,12 +1,14 @@
 // 要件 3.3.4 代講の調整のテスト
 //   - 先着1名で確定する：複数の講師がほぼ同時に「代講可能」を押しても、確定するのは1人だけ
+//   - 同じ時間帯に授業がある講師は立候補できない
 //   - 確定したら講師配置の担当者が変わり、募集は「募集中」から外れる
-import { afterAll, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { addDays, todayInTokyo } from "../../src/lib/date";
 import { adminClient, createPlacement, deletePlacements, signIn, userIdOf } from "./helpers";
 
+// 1つのテストが終わるたびに片付ける（残っていると、次のテストで同じ時間帯の授業を作れない）
 const created: string[] = [];
-afterAll(() => deletePlacements(created));
+afterEach(() => deletePlacements(created.splice(0)));
 
 /** 1002 の授業を作り、1002 として欠勤を登録して、募集の id を返す */
 async function openRequest(): Promise<{ placementId: string; requestId: string }> {
@@ -36,7 +38,7 @@ describe("代講への立候補（同時押し）", () => {
   // 4人の講師が同時に押す、を5回繰り返して、毎回1人だけが確定することを確かめる
   it.each([1, 2, 3, 4, 5])("4人が同時に押しても確定は1人だけ（%i 回目）", async () => {
     const { placementId, requestId } = await openRequest();
-    const candidates = ["1005", "1006", "1007", "1008"];
+    const candidates = ["1009", "1010", "1011", "1012"];
     const clients = await Promise.all(candidates.map((n) => signIn(n)));
 
     // ほぼ同時に送信する
@@ -66,6 +68,46 @@ describe("代講への立候補（同時押し）", () => {
       .eq("status", "open")
       .eq("id", requestId);
     expect(open).toEqual([]);
+  });
+});
+
+describe("同じ時間帯の授業", () => {
+  it("同じ時間帯に担当がある講師は断られ、募集は「募集中」のまま残る", async () => {
+    const { requestId } = await openRequest();
+    created.push(await createPlacement({ teacherNumber: "1003", lessonDate: addDays(todayInTokyo(), 1) }));
+
+    const busy = await signIn("1003");
+    const { error } = await busy.rpc("claim_substitution", { p_request_id: requestId });
+    expect(error?.message).toContain("同じ時間帯");
+
+    // 途中まで進んだ「確定」も取り消されているので、手の空いている講師は立候補できる
+    const free = await signIn("1009");
+    expect((await free.rpc("claim_substitution", { p_request_id: requestId })).error).toBeNull();
+  });
+
+  it("1人が同じ時間帯の2つの募集を同時に押しても、引き受けられるのは1つだけ", async () => {
+    const lessonDate = addDays(todayInTokyo(), 1);
+    const requestIds = await Promise.all(
+      ["1002", "1003"].map(async (teacherNumber) => {
+        const placementId = await createPlacement({ teacherNumber, lessonDate });
+        created.push(placementId);
+        const absent = await signIn(teacherNumber);
+        const { data, error } = await absent
+          .from("substitution_requests")
+          .insert({ placement_id: placementId })
+          .select("id")
+          .single();
+        if (error) throw error;
+        return data.id;
+      }),
+    );
+
+    const free = await signIn("1009");
+    const results = await Promise.all(
+      requestIds.map((id) => free.rpc("claim_substitution", { p_request_id: id })),
+    );
+    expect(results.filter((r) => !r.error)).toHaveLength(1);
+    expect(results.find((r) => r.error)?.error?.message).toContain("同じ時間帯");
   });
 });
 

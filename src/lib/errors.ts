@@ -16,9 +16,11 @@ export function toUserMessage(error: DbError): string {
     // 一意制約（同じものが既にある）
     case "23505":
       return "同じ内容がすでに登録されています。";
-    // 排他制約（時間帯の重なり）
+    // 排他制約（時間帯の重なり）。どの表のルールに当たったかは、制約の名前で見分ける
     case "23P01":
-      return "時間帯が他の内訳と重なっています。";
+      return error.message.includes("placements_teacher_no_overlap")
+        ? "この講師は、同じ時間帯に別の授業を担当しています。"
+        : "時間帯が他の内訳と重なっています。";
     // CHECK 制約
     case "23514":
       return "入力内容が条件を満たしていません。時刻や金額を確認してください。";

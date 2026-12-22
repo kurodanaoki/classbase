@@ -103,6 +103,20 @@ describe("講師配置・Zoom・代講", () => {
     expect((await as(null, "select join_url from placement_meetings")).error).not.toBeNull(); // 未ログイン
   });
 
+  it("同じ講師に、同じ時間帯の授業を2つ持たせることはできない（続けての授業はできる）", async () => {
+    const add = (from: string, to: string) =>
+      as(
+        U.staff1,
+        "insert into placements (lesson_date, start_time, end_time, lesson_name, teacher_id) values (public.jst_today(), $1, $2, '中1 社会', $3) returning id",
+        [from, to, U.teacherA],
+      );
+    expect((await add("17:00", "18:00")).error).toContain("placements_teacher_no_overlap"); // まったく同じ時間
+    expect((await add("17:30", "18:30")).error).toContain("placements_teacher_no_overlap"); // 一部が重なる
+    const next = await add("18:00", "19:00"); // 終わった直後から
+    expect(next.error).toBeNull();
+    await owner("delete from placements where id = $1", [next.rows[0].id]);
+  });
+
   it("欠勤の登録は担当講師本人だけができる", async () => {
     expect((await as(U.teacherB, "insert into substitution_requests (placement_id) values ($1)", [placementId])).error).not.toBeNull();
     const r = await as(U.teacherA, "insert into substitution_requests (placement_id) values ($1) returning id", [placementId]);
@@ -114,6 +128,16 @@ describe("講師配置・Zoom・代講", () => {
     expect((await as(U.teacherA, "select claim_substitution($1)", [requestId])).error).toContain("確定");
     expect((await as(U.support, "select claim_substitution($1)", [requestId])).error).toContain("講師だけ");
     expect((await as(U.teacherB, "update substitution_requests set status = 'filled' where id = $1", [requestId])).error).not.toBeNull();
+  });
+
+  it("同じ時間帯に担当がある講師は確定できず、募集は「募集中」のまま残る", async () => {
+    const [{ id }] = await owner(
+      "insert into placements (lesson_date, start_time, end_time, lesson_name, teacher_id) values (public.jst_today(), '17:00', '18:00', '中1 社会', $1) returning id",
+      [U.teacherB],
+    );
+    expect((await as(U.teacherB, "select claim_substitution($1)", [requestId])).error).toContain("同じ時間帯");
+    expect((await owner("select status from substitution_requests where id = $1", [requestId]))[0].status).toBe("open");
+    await owner("delete from placements where id = $1", [id]);
   });
 
   it("先着1名で確定し、2人目は失敗する。担当者と Zoom の閲覧権限が移る", async () => {

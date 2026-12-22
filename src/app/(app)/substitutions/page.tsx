@@ -74,6 +74,14 @@ async function SubstitutionBoard() {
   const claimed = (claimedResult.data ?? []).sort((a, b) => byLesson(a.placement, b.placement));
   const myPlacements = mineResult.data ?? [];
 
+  // 同じ日で時間帯が重なる担当があるか（"19:00:00" の形なので、文字のまま大小を比べられる）。
+  // ここは案内のための判定。本当の守りは、データベースの制約 placements_teacher_no_overlap
+  const isBusyAt = (lesson: { lesson_date: string; start_time: string; end_time: string }) =>
+    myPlacements.some(
+      (p) =>
+        p.lesson_date === lesson.lesson_date && p.start_time < lesson.end_time && lesson.start_time < p.end_time,
+    );
+
   return (
     <>
       {/* 募集中の代講 */}
@@ -92,6 +100,8 @@ async function SubstitutionBoard() {
                 <div className="mt-3">
                   {r.requested_by === user.id ? (
                     <p className={ui.muted}>あなたの欠勤です。代講が決まるまでお待ちください。</p>
+                  ) : isTeacher && isBusyAt(r.placement) ? (
+                    <p className={ui.muted}>同じ時間帯に担当の授業があるため、立候補できません。</p>
                   ) : isTeacher ? (
                     <ActionForm
                       action={claimSubstitution.bind(null, r.id)}

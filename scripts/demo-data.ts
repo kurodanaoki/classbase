@@ -7,7 +7,7 @@ type Role = Database["public"]["Enums"]["user_role"];
 /** デモアカウント共通のパスワード（README に記載するデモ専用の値） */
 export const DEMO_PASSWORD = "classbase-demo";
 
-/** デモ用の利用者：職員2名、講師8名、オンラインサポート2名 */
+/** デモ用の利用者：職員2名、講師12名、オンラインサポート2名 */
 export const DEMO_USERS: { userNumber: string; name: string; category: Category; role: Role }[] = [
   { userNumber: "9001", name: "佐倉 美里", category: "staff", role: "admin" },
   { userNumber: "9002", name: "高峰 健司", category: "staff", role: "admin" },
@@ -19,17 +19,24 @@ export const DEMO_USERS: { userNumber: string; name: string; category: Category;
   { userNumber: "1006", name: "風間 悠真", category: "teacher", role: "general" },
   { userNumber: "1007", name: "木崎 陽菜", category: "teacher", role: "general" },
   { userNumber: "1008", name: "桜井 湊", category: "teacher", role: "general" },
+  { userNumber: "1009", name: "沢渡 ひなた", category: "teacher", role: "general" },
+  { userNumber: "1010", name: "久住 蒼", category: "teacher", role: "general" },
+  { userNumber: "1011", name: "能勢 千尋", category: "teacher", role: "general" },
+  { userNumber: "1012", name: "真鍋 樹", category: "teacher", role: "general" },
   { userNumber: "2001", name: "田辺 芽依", category: "online_support", role: "general" },
   { userNumber: "2002", name: "中原 颯", category: "online_support", role: "general" },
 ];
 
-/** 1日の時間割（4つの時間帯 × 理科・社会 ＝ 8コマ。要件 2.2「1日あたり約8コマ」） */
-export const DEMO_TIMETABLE: { start: string; end: string; grade: string }[] = [
-  { start: "17:00", end: "18:00", grade: "中1" },
-  { start: "18:10", end: "19:10", grade: "中2" },
-  { start: "19:20", end: "20:20", grade: "中3" },
-  { start: "20:30", end: "21:30", grade: "高校受験対策" },
-];
+/**
+ * 毎日1コマずつ授業を担当する講師。
+ * 8コマは同じ時刻に始まるので、この8名は代講に入れない。
+ * 残りの 1009〜1012 は「その日は授業がない講師」で、代講に立候補できる。
+ */
+export const DEMO_REGULAR_TEACHERS = ["1001", "1002", "1003", "1004", "1005", "1006", "1007", "1008"];
+
+/** 1日の授業（4学年 × 理科・社会 ＝ 8コマ。要件 2.2「1日あたり約8コマ」）。すべて同じ時刻に始まる */
+export const DEMO_LESSON_TIME = { start: "19:00", end: "20:00" };
+export const DEMO_GRADES = ["小6", "中1", "中2", "中3"] as const;
 export const DEMO_SUBJECTS = ["理科", "社会"] as const;
 
 /** ダミーの Zoom 参加用 URL。実在の会議に当たらないよう、例示用の予約ドメイン example.com を使う */
